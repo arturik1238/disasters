@@ -3,7 +3,7 @@ loaderVersion="[47,)"
 license="MIT"
 
 [[mods]]
-modId="ultra_disasters"
+modId="leafxup_disasters"
 version="1.0.0"
-displayName="Deadly Disasters"
+displayName="Leafxup Disasters"
 description='''Random chaotic disasters every 30 seconds!'''
