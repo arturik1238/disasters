@@ -1,133 +1,142 @@
-global.runDisasterTick = (server, tick, type, secLeft) => {
-    const players = server.players
+package com.leafxup.disasters;
 
-    if (type === 'link' && players.length > 1) {
-        if (tick === 1 && secLeft % 5 === 0) {
-            const p1 = players[0], p2 = players[1]
-            const x1 = p1.x, y1 = p1.y, z1 = p1.z
-            p1.teleportTo(p2.x, p2.y, p2.z)
-            p2.teleportTo(x1, y1, z1)
-            server.runCommandSilent(`particle minecraft:flash ${x1.toFixed(1)} ${(y1 + 1).toFixed(1)} ${z1.toFixed(1)} 0 0 0 1 1 force`)
-            server.runCommandSilent('execute as @a at @s run playsound minecraft:entity.enderman.teleport master @s ~ ~ ~ 1 1.0')
-        }
-        if (tick % 4 === 0) {
-            const p1 = players[0], p2 = players[1]
-            const dx = p2.x - p1.x, dy = p2.y - p1.y, dz = p2.z - p1.z
-            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
-            if (dist > 9) {
-                p1.setMotion((dx / dist) * 0.28, Math.max(0.15, (dy / dist) * 0.28), (dz / dist) * 0.28)
-                p2.setMotion(-(dx / dist) * 0.28, Math.max(0.15, -(dy / dist) * 0.28), -(dz / dist) * 0.28)
-                p1.hurtMarked = true; p2.hurtMarked = true
-            }
-        }
-    }
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.registries.ForgeRegistries;
+import java.util.List;
+import java.util.Locale;
 
-    players.forEach(p => {
-        const x = p.x, y = p.y, z = p.z
+public class DisasterEffects {
+    public static void tick(MinecraftServer server, int tick, String type, int secLeft) {
+        List<ServerPlayer> players = server.getPlayerList().getPlayers();
 
-        if (type === 'meteor') {
-            if (tick % 8 === 0) {
-                const rx = (x + (Math.random() * 26 - 13)).toFixed(1), rz = (z + (Math.random() * 26 - 13)).toFixed(1), ry = (y + 24).toFixed(1)
-                server.runCommandSilent(`summon minecraft:fireball ${rx} ${ry} ${rz} {ExplosionPower:1b,power:[0.0d,-0.28d,0.0d]}`)
-                server.runCommandSilent(`particle minecraft:flash ${rx} ${ry} ${rz} 0 0 0 1 1 force`)
+        if ("link".equals(type) && players.size() > 1) {
+            ServerPlayer p1 = players.get(0), p2 = players.get(1);
+            if (tick == 1 && secLeft % 5 == 0) {
+                double x1 = p1.getX(), y1 = p1.getY(), z1 = p1.getZ();
+                p1.teleportTo(p2.getX(), p2.getY(), p2.getZ());
+                p2.teleportTo(x1, y1, z1);
+                DisastersMod.cmd(server, String.format(Locale.US, "particle minecraft:flash %.1f %.1f %.1f 0 0 0 1 1 force", x1, y1 + 1, z1));
+                DisastersMod.cmd(server, "execute as @a at @s run playsound minecraft:entity.enderman.teleport master @s ~ ~ ~ 1 1.0");
             }
-            if (tick === 10) server.runCommandSilent(`summon minecraft:lightning_bolt ${(x + (Math.random() * 28 - 14)).toFixed(1)} ${y.toFixed(1)} ${(z + (Math.random() * 28 - 14)).toFixed(1)}`)
-        }
-
-        if (type === 'volcano') {
-            if (tick % 4 === 0) {
-                const rx = Math.floor(x + (Math.random() * 24 - 12)), rz = Math.floor(z + (Math.random() * 24 - 12)), ry = Math.floor(y + 22)
-                server.runCommandSilent(`particle minecraft:flash ${rx} ${ry} ${rz} 0 0 0 1 1 force`)
-                server.runCommandSilent(`particle minecraft:lava ${rx} ${ry} ${rz} 1.5 1 1.5 0.2 15 force`)
-                const bName = Math.random() > 0.75 ? 'minecraft:lava' : 'minecraft:magma_block'
-                server.runCommandSilent(`summon minecraft:falling_block ${rx + 0.5} ${ry} ${rz + 0.5} {BlockState:{Name:"${bName}"},Time:1}`)
-            }
-            if (tick % 6 === 0) server.runCommandSilent(`summon minecraft:small_fireball ${(x + (Math.random() * 20 - 10)).toFixed(1)} ${(y + 20).toFixed(1)} ${(z + (Math.random() * 20 - 10)).toFixed(1)} {power:[0.0d,-0.35d,0.0d]}`)
-            if (tick % 10 === 0) server.runCommandSilent(`playsound minecraft:entity.generic.explode master ${p.username} ${x} ${y} ${z} 0.7 0.5`)
-        }
-
-        if (type === 'acid') {
-            if (tick % 2 === 0) {
-                server.runCommandSilent(`particle minecraft:falling_spore_blossom ${x.toFixed(1)} ${(y + 9).toFixed(1)} ${z.toFixed(1)} 10 2 10 0.1 45 force`)
-                server.runCommandSilent(`particle minecraft:happy_villager ${x.toFixed(1)} ${(y + 1).toFixed(1)} ${z.toFixed(1)} 8 0.5 8 0.05 18 force`)
-            }
-            if (tick % 4 === 0) {
-                const bx = Math.floor(x + (Math.random() * 14 - 7)), bz = Math.floor(z + (Math.random() * 14 - 7)), by = Math.floor(y + (Math.random() * 4 - 2))
-                const id = p.level.getBlock(bx, by, bz).id
-                if (id === 'minecraft:grass_block' || id === 'minecraft:short_grass' || id === 'minecraft:grass' || id.includes('leaves')) server.runCommandSilent(`setblock ${bx} ${by} ${bz} minecraft:air`)
-            }
-            if (tick === 10 && p.level.canSeeSky(p.block.pos.above())) {
-                server.runCommandSilent(`damage ${p.username} 1.5 minecraft:magic`)
-                server.runCommandSilent(`effect give ${p.username} minecraft:poison 3 0 true`)
-                server.runCommandSilent(`playsound minecraft:block.fire.extinguish master ${p.username} ${x} ${y} ${z} 0.9 1.6`)
-            }
-        }
-
-        if (type === 'gravity' && tick === 1) {
-            if (secLeft % 6 === 0) {
-                p.setMotion(0, 1.35, 0); p.hurtMarked = true
-                server.runCommandSilent(`effect give ${p.username} minecraft:slow_falling 3 0 true`)
-            } else if (secLeft % 6 === 3) {
-                p.setMotion(0, -1.6, 0); p.hurtMarked = true
-            }
-        }
-
-        if (type === 'tnt' && tick % 12 === 0) {
-            const rx = (x + (Math.random() * 22 - 11)).toFixed(1), rz = (z + (Math.random() * 22 - 11)).toFixed(1), ry = (y + 20).toFixed(1)
-            server.runCommandSilent(`particle minecraft:flash ${rx} ${ry} ${rz} 0 0 0 1 1 force`)
-            server.runCommandSilent(`summon minecraft:tnt ${rx} ${ry} ${rz} {Fuse:45b}`)
-        }
-
-        if (type === 'freeze') {
-            if (tick % 2 === 0) server.runCommandSilent(`particle minecraft:snowflake ${x.toFixed(1)} ${(y + 5).toFixed(1)} ${z.toFixed(1)} 8 3 8 0.08 40 force`)
-            if (tick % 4 === 0) {
-                const bx = Math.floor(x + (Math.random() * 10 - 5)), bz = Math.floor(z + (Math.random() * 10 - 5)), by = Math.floor(y - 1)
-                const id = p.level.getBlock(bx, by, bz).id
-                if (id === 'minecraft:water') server.runCommandSilent(`setblock ${bx} ${by} ${bz} minecraft:ice`)
-                else if (id === 'minecraft:grass_block' || id === 'minecraft:dirt') server.runCommandSilent(`setblock ${bx} ${by} ${bz} minecraft:packed_ice`)
-            }
-            if (tick === 10) {
-                server.runCommandSilent(`effect give ${p.username} minecraft:slowness 3 1 true`)
-                server.runCommandSilent(`damage ${p.username} 1.0 minecraft:freeze`)
-            }
-        }
-
-        if (type === 'anvils' && tick % 7 === 0) {
-            const rx = Math.floor(x + (Math.random() * 20 - 10)), rz = Math.floor(z + (Math.random() * 20 - 10)), ry = Math.floor(y + 18)
-            server.runCommandSilent(`particle minecraft:flash ${rx} ${ry} ${rz} 0 0 0 1 1 force`)
-            server.runCommandSilent(`summon minecraft:falling_block ${rx + 0.5} ${ry} ${rz + 0.5} {BlockState:{Name:"minecraft:anvil"},Time:1,HurtEntities:1b,FallHurtMax:40,FallHurtAmount:4.0}`)
-        }
-
-        if (type === 'blind') {
-            if (tick === 5) server.runCommandSilent(`effect give ${p.username} minecraft:darkness 4 0 true`)
-            if (tick === 10 && secLeft % 6 === 0) {
-                const angle = Math.random() * Math.PI * 2
-                const mx = (x + Math.cos(angle) * 9).toFixed(1), mz = (z + Math.sin(angle) * 9).toFixed(1)
-                server.runCommandSilent(`summon minecraft:phantom ${mx} ${(y + 8).toFixed(1)} ${mz}`)
-            }
-        }
-
-        if (type === 'quake') {
-            // Трясёт только по горизонтали (X и Z), вертикаль (Y = 0) не трогаем, чтобы не подлетать
-            if (tick % 4 === 0) {
-                p.setMotion((Math.random() - 0.5) * 0.65, 0, (Math.random() - 0.5) * 0.65)
-                p.hurtMarked = true
-            }
-            if (tick % 10 === 0) {
-                server.runCommandSilent(`playsound minecraft:entity.warden.sonic_boom master ${p.username} ${x} ${y} ${z} 0.45 0.5`)
-            }
-            // Подбрасываем блоки земли/камня вокруг в воздух с разлётом в стороны
-            if (tick % 2 === 0) {
-                const bx = Math.floor(x + (Math.random() * 14 - 7)), bz = Math.floor(z + (Math.random() * 14 - 7)), by = Math.floor(y - 1)
-                const id = p.level.getBlock(bx, by, bz).id
-                if (id !== 'minecraft:air' && id !== 'minecraft:cave_air' && id !== 'minecraft:bedrock' && id !== 'minecraft:water' && id !== 'minecraft:lava') {
-                    const mx = ((Math.random() - 0.5) * 0.6).toFixed(2)
-                    const my = (0.55 + Math.random() * 0.45).toFixed(2)
-                    const mz = ((Math.random() - 0.5) * 0.6).toFixed(2)
-                    server.runCommandSilent(`setblock ${bx} ${by} ${bz} minecraft:air`)
-                    server.runCommandSilent(`summon minecraft:falling_block ${bx + 0.5} ${by + 1.1} ${bz + 0.5} {BlockState:{Name:"${id}"},Time:1,Motion:[${mx}d,${my}d,${mz}d]}`)
+            if (tick % 4 == 0) {
+                double dx = p2.getX() - p1.getX(), dy = p2.getY() - p1.getY(), dz = p2.getZ() - p1.getZ();
+                double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (dist > 9) {
+                    p1.setDeltaMovement((dx / dist) * 0.28, Math.max(0.15, (dy / dist) * 0.28), (dz / dist) * 0.28);
+                    p2.setDeltaMovement(-(dx / dist) * 0.28, Math.max(0.15, -(dy / dist) * 0.28), -(dz / dist) * 0.28);
+                    p1.hurtMarked = true;
+                    p2.hurtMarked = true;
                 }
             }
         }
-    })
+
+        for (ServerPlayer p : players) {
+            double x = p.getX(), y = p.getY(), z = p.getZ();
+            String name = p.getGameProfile().getName();
+
+            if ("meteor".equals(type)) {
+                if (tick % 8 == 0) {
+                    double rx = x + (Math.random() * 26 - 13), rz = z + (Math.random() * 26 - 13), ry = y + 24;
+                    DisastersMod.cmd(server, String.format(Locale.US, "summon minecraft:fireball %.1f %.1f %.1f {ExplosionPower:1b,power:[0.0d,-0.28d,0.0d]}", rx, ry, rz));
+                    DisastersMod.cmd(server, String.format(Locale.US, "particle minecraft:flash %.1f %.1f %.1f 0 0 0 1 1 force", rx, ry, rz));
+                }
+                if (tick == 10) DisastersMod.cmd(server, String.format(Locale.US, "summon minecraft:lightning_bolt %.1f %.1f %.1f", x + (Math.random() * 28 - 14), y, z + (Math.random() * 28 - 14)));
+            }
+
+            if ("volcano".equals(type)) {
+                if (tick % 4 == 0) {
+                    int rx = (int) Math.floor(x + (Math.random() * 24 - 12)), rz = (int) Math.floor(z + (Math.random() * 24 - 12)), ry = (int) Math.floor(y + 22);
+                    String bName = Math.random() > 0.75 ? "minecraft:lava" : "minecraft:magma_block";
+                    DisastersMod.cmd(server, String.format(Locale.US, "particle minecraft:flash %d %d %d 0 0 0 1 1 force", rx, ry, rz));
+                    DisastersMod.cmd(server, String.format(Locale.US, "particle minecraft:lava %d %d %d 1.5 1 1.5 0.2 15 force", rx, ry, rz));
+                    DisastersMod.cmd(server, String.format(Locale.US, "summon minecraft:falling_block %.1f %d %.1f {BlockState:{Name:\"%s\"},Time:1}", rx + 0.5, ry, rz + 0.5, bName));
+                }
+                if (tick % 6 == 0) DisastersMod.cmd(server, String.format(Locale.US, "summon minecraft:small_fireball %.1f %.1f %.1f {power:[0.0d,-0.35d,0.0d]}", x + (Math.random() * 20 - 10), y + 20, z + (Math.random() * 20 - 10)));
+                if (tick % 10 == 0) DisastersMod.cmd(server, String.format(Locale.US, "playsound minecraft:entity.generic.explode master %s %.1f %.1f %.1f 0.7 0.5", name, x, y, z));
+            }
+
+            if ("acid".equals(type)) {
+                if (tick % 2 == 0) {
+                    DisastersMod.cmd(server, String.format(Locale.US, "particle minecraft:falling_spore_blossom %.1f %.1f %.1f 10 2 10 0.1 45 force", x, y + 9, z));
+                    DisastersMod.cmd(server, String.format(Locale.US, "particle minecraft:happy_villager %.1f %.1f %.1f 8 0.5 8 0.05 18 force", x, y + 1, z));
+                }
+                if (tick % 4 == 0) {
+                    BlockPos pos = BlockPos.containing(x + (Math.random() * 14 - 7), y + (Math.random() * 4 - 2), z + (Math.random() * 14 - 7));
+                    BlockState state = p.level().getBlockState(pos);
+                    if (state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.GRASS) || state.is(Blocks.TALL_GRASS) || ForgeRegistries.BLOCKS.getKey(state.getBlock()).getPath().contains("leaves")) p.level().removeBlock(pos, false);
+                }
+                if (tick == 10 && p.level().canSeeSky(p.blockPosition().above())) {
+                    DisastersMod.cmd(server, "damage " + name + " 1.5 minecraft:magic");
+                    DisastersMod.cmd(server, "effect give " + name + " minecraft:poison 3 0 true");
+                    DisastersMod.cmd(server, String.format(Locale.US, "playsound minecraft:block.fire.extinguish master %s %.1f %.1f %.1f 0.9 1.6", name, x, y, z));
+                }
+            }
+
+            if ("gravity".equals(type) && tick == 1) {
+                if (secLeft % 6 == 0) {
+                    p.setDeltaMovement(0, 1.35, 0);
+                    p.hurtMarked = true;
+                    DisastersMod.cmd(server, "effect give " + name + " minecraft:slow_falling 3 0 true");
+                } else if (secLeft % 6 == 3) {
+                    p.setDeltaMovement(0, -1.6, 0);
+                    p.hurtMarked = true;
+                }
+            }
+
+            if ("tnt".equals(type) && tick % 12 == 0) {
+                double rx = x + (Math.random() * 22 - 11), rz = z + (Math.random() * 22 - 11), ry = y + 20;
+                DisastersMod.cmd(server, String.format(Locale.US, "particle minecraft:flash %.1f %.1f %.1f 0 0 0 1 1 force", rx, ry, rz));
+                DisastersMod.cmd(server, String.format(Locale.US, "summon minecraft:tnt %.1f %.1f %.1f {Fuse:45b}", rx, ry, rz));
+            }
+
+            if ("freeze".equals(type)) {
+                if (tick % 2 == 0) DisastersMod.cmd(server, String.format(Locale.US, "particle minecraft:snowflake %.1f %.1f %.1f 8 3 8 0.08 40 force", x, y + 5, z));
+                if (tick % 4 == 0) {
+                    BlockPos pos = BlockPos.containing(x + (Math.random() * 10 - 5), y - 1, z + (Math.random() * 10 - 5));
+                    BlockState state = p.level().getBlockState(pos);
+                    if (state.is(Blocks.WATER)) p.level().setBlockAndUpdate(pos, Blocks.ICE.defaultBlockState());
+                    else if (state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT)) p.level().setBlockAndUpdate(pos, Blocks.PACKED_ICE.defaultBlockState());
+                }
+                if (tick == 10) {
+                    DisastersMod.cmd(server, "effect give " + name + " minecraft:slowness 3 1 true");
+                    DisastersMod.cmd(server, "damage " + name + " 1.0 minecraft:freeze");
+                }
+            }
+
+            if ("anvils".equals(type) && tick % 7 == 0) {
+                int rx = (int) Math.floor(x + (Math.random() * 20 - 10)), rz = (int) Math.floor(z + (Math.random() * 20 - 10)), ry = (int) Math.floor(y + 18);
+                DisastersMod.cmd(server, String.format(Locale.US, "particle minecraft:flash %d %d %d 0 0 0 1 1 force", rx, ry, rz));
+                DisastersMod.cmd(server, String.format(Locale.US, "summon minecraft:falling_block %.1f %d %.1f {BlockState:{Name:\"minecraft:anvil\"},Time:1,HurtEntities:1b,FallHurtMax:40,FallHurtAmount:4.0}", rx + 0.5, ry, rz + 0.5));
+            }
+
+            if ("blind".equals(type)) {
+                if (tick == 5) DisastersMod.cmd(server, "effect give " + name + " minecraft:darkness 4 0 true");
+                if (tick == 10 && secLeft % 6 == 0) {
+                    double angle = Math.random() * Math.PI * 2;
+                    DisastersMod.cmd(server, String.format(Locale.US, "summon minecraft:phantom %.1f %.1f %.1f", x + Math.cos(angle) * 9, y + 8, z + Math.sin(angle) * 9));
+                }
+            }
+
+            if ("quake".equals(type)) {
+                if (tick % 4 == 0) {
+                    p.setDeltaMovement((Math.random() - 0.5) * 0.65, 0, (Math.random() - 0.5) * 0.65);
+                    p.hurtMarked = true;
+                }
+                if (tick % 10 == 0) DisastersMod.cmd(server, String.format(Locale.US, "playsound minecraft:entity.warden.sonic_boom master %s %.1f %.1f %.1f 0.45 0.5", name, x, y, z));
+                if (tick % 2 == 0) {
+                    BlockPos pos = BlockPos.containing(x + (Math.random() * 14 - 7), y - 1, z + (Math.random() * 14 - 7));
+                    BlockState state = p.level().getBlockState(pos);
+                    if (!state.isAir() && !state.is(Blocks.BEDROCK) && state.getFluidState().isEmpty()) {
+                        String id = ForgeRegistries.BLOCKS.getKey(state.getBlock()).toString();
+                        p.level().removeBlock(pos, false);
+                        DisastersMod.cmd(server, String.format(Locale.US, "summon minecraft:falling_block %.1f %.1f %.1f {BlockState:{Name:\"%s\"},Time:1,Motion:[%.2fd,%.2fd,%.2fd]}", pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, id, (Math.random() - 0.5) * 0.6, 0.55 + Math.random() * 0.45, (Math.random() - 0.5) * 0.6));
+                    }
+                }
+            }
+        }
+    }
 }
